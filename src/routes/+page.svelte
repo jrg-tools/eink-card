@@ -107,7 +107,7 @@
 			const blob = await generateBmp();
 			sendState = 'uploading';
 			if (deviceConfig.setAsSleepScreen) {
-				await client.setAsSleepScreen(blob, filename);
+				await client.setAsSleepScreen(blob, filename, deviceConfig.onlyLatestSleepImage);
 				sendState = 'success';
 				sendMessage = `${what} uploaded and set as sleep screen. It will appear whenever the device sleeps.`;
 			} else {
@@ -218,8 +218,20 @@
 						/>
 						<label for="set-sleep-screen">Set as sleep screen (cover) after upload</label>
 					</div>
+					{#if deviceConfig.setAsSleepScreen}
+						<div class="field cover-toggle">
+							<input
+								id="only-latest-sleep"
+								type="checkbox"
+								bind:checked={deviceConfig.onlyLatestSleepImage}
+							/>
+							<label for="only-latest-sleep">Show only this upload (don't rotate other sleep images)</label>
+						</div>
+					{/if}
 					<p class="hint-small">
-						Uploads the card into /.sleep (or /sleep if that folder doesn't exist yet) and switches
+						With several images in the sleep folder, the device picks one at random each time. “Show
+						only this upload” saves the card as /sleep.bmp instead, which the device always shows first.
+						Otherwise it uploads the card into /.sleep (or /sleep if that folder doesn't exist yet) and switches
 						the device sleep screen mode to “Custom”, so the card shows whenever the device sleeps.
 					</p>
 					<button type="button" class="btn" onclick={checkDevice}>Check again</button>

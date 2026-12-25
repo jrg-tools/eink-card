@@ -19,11 +19,14 @@ export interface DeviceConfig {
 	baseUrl: string;
 	/** Upload the card into /.sleep/ (or /sleep/) and switch the sleep screen to Custom. */
 	setAsSleepScreen: boolean;
+	/** Pin this card as /sleep.bmp so the device stops rotating through other sleep images. */
+	onlyLatestSleepImage: boolean;
 }
 
 export const defaultDeviceConfig: DeviceConfig = {
 	baseUrl: 'http://crosspoint.local',
-	setAsSleepScreen: true
+	setAsSleepScreen: true,
+	onlyLatestSleepImage: false
 };
 
 export type ConnectionState = 'unknown' | 'checking' | 'connected' | 'disconnected' | 'unsupported';

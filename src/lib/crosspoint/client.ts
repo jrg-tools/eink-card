@@ -18,7 +18,7 @@ export const SLEEP_IMAGE_DIR = '/.sleep';
  * refuses to create dot-folders over HTTP, so this is the one we can create.
  */
 export const SLEEP_IMAGE_FALLBACK_DIR = '/sleep';
-/** Legacy root sleep image: takes priority over /.sleep/ directory images. */
+/** Root sleep image: firmware shows it instead of picking randomly from the sleep folders. */
 const LEGACY_ROOT_SLEEP_IMAGE = '/sleep.bmp';
 /** CrossPointSettings.h: SLEEP_SCREEN_MODE { DARK=0, LIGHT=1, CUSTOM=2, ... } */
 export const SLEEP_SCREEN_CUSTOM = 2;
@@ -150,8 +150,17 @@ export class CrossPointClient {
 	 *
 	 * CrossPoint exposes no "display image now" endpoint, so this is the
 	 * supported way to pin an image to the screen.
+	 *
+	 * With onlyThis, the card is uploaded as the root /sleep.bmp instead:
+	 * firmware always shows it rather than rotating through the folder images,
+	 * and the folder images are left untouched.
 	 */
-	async setAsSleepScreen(file: Blob, filename: string): Promise<void> {
+	async setAsSleepScreen(file: Blob, filename: string, onlyThis = false): Promise<void> {
+		if (onlyThis) {
+			await this.upload(file, LEGACY_ROOT_SLEEP_IMAGE.slice(1), '/');
+			await this.applySettings({ sleepScreen: SLEEP_SCREEN_CUSTOM });
+			return;
+		}
 		try {
 			await this.upload(file, filename, SLEEP_IMAGE_DIR);
 		} catch (err) {
