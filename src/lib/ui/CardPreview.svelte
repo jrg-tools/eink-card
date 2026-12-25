@@ -2,8 +2,13 @@
 	import { browser } from '$app/env';
 	import type { BusinessCard } from '#lib/card/types.ts';
 	import { renderToCanvas } from '#lib/card/renderer.ts';
+	import { renderImageToCanvas, type ImageFit, type LoadedImage } from '#lib/card/image.ts';
 
-	let { card }: { card: BusinessCard } = $props();
+	let {
+		card,
+		image = null,
+		fit = 'cover'
+	}: { card: BusinessCard; image?: LoadedImage | null; fit?: ImageFit } = $props();
 
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let renderToken = 0;
@@ -13,6 +18,10 @@
 		const snapshot = JSON.stringify(card);
 		if (!browser || !canvas) return;
 		void snapshot;
+		if (image) {
+			renderImageToCanvas(image, fit, card.device, card.orientation, canvas);
+			return;
+		}
 		const token = ++renderToken;
 		renderToCanvas(card, canvas).catch((err) => {
 			if (token === renderToken) console.error('Preview render failed:', err);

@@ -2,6 +2,7 @@
 	import { browser } from '$app/env';
 	import { DEVICES, resolveDeviceModel, type BusinessCard } from '#lib/card/types.ts';
 	import { renderBusinessCard } from '#lib/card/renderer.ts';
+	import { renderImageBmp, type ImageFit, type LoadedImage } from '#lib/card/image.ts';
 	import { validateCard } from '#lib/card/validation.ts';
 	import { CrossPointClient } from '#lib/crosspoint/client.ts';
 	import type { ConnectionState, DeviceConfig } from '#lib/crosspoint/types.ts';
@@ -18,8 +19,10 @@
 	import OrientationSelector from '#lib/ui/OrientationSelector.svelte';
 	import DeviceSelector from '#lib/ui/DeviceSelector.svelte';
 	import SendButton, { type SendState } from '#lib/ui/SendButton.svelte';
+	import ImagePicker from '#lib/ui/ImagePicker.svelte';
 
-	const FILENAME = 'business-card.bmp';
+	const CARD_FILENAME = 'business-card.bmp';
+	const IMAGE_FILENAME = 'cover-image.bmp';
 	const POLL_MS = 3000;
 
 	let card: BusinessCard = $state(loadCard());
@@ -30,9 +33,28 @@
 	let sendState: SendState = $state('idle');
 	let sendMessage = $state('');
 	let showSettings = $state(false);
+	// Kept in memory only: decoded images are too big for localStorage.
+	let image: LoadedImage | null = $state.raw(null);
+	/** Which panel is open: decides what the preview shows and what gets generated and sent. */
+	let mode = $state<'card' | 'image'>('card');
+	const TABS = [
+		{ value: 'card', label: 'Information' },
+		{ value: 'image', label: 'Cover' }
+	] as const;
+
+	/** ARIA tabs pattern: arrow keys switch tabs and move focus. */
+	function tabKey(e: KeyboardEvent) {
+		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+		mode = mode === 'card' ? 'image' : 'card';
+		document.getElementById(`tab-${mode}`)?.focus();
+	}
+	let fit: ImageFit = $state('cover');
 
 	const client = $derived(new CrossPointClient({ ...deviceConfig }));
 	const validation = $derived(validateCard(card));
+	const canGenerate = $derived(mode === 'image' ? image !== null : validation.valid);
+	const filename = $derived(mode === 'image' ? IMAGE_FILENAME : CARD_FILENAME);
+	const what = $derived(mode === 'image' ? 'Image' : 'Card');
 
 	// Persist card + device config on change.
 	$effect(() => {
@@ -71,25 +93,27 @@
 	});
 
 	async function generateBmp(): Promise<Blob> {
+		if (mode === 'image' && image) {
+			return renderImageBmp(image, fit, card.device, card.orientation);
+		}
 		return renderBusinessCard($state.snapshot(card));
 	}
 
 	async function send() {
-		if (!validation.valid) return;
+		if (!canGenerate) return;
 		sendMessage = '';
 		try {
 			sendState = 'generating';
 			const blob = await generateBmp();
 			sendState = 'uploading';
 			if (deviceConfig.setAsSleepScreen) {
-				await client.setAsSleepScreen(blob, FILENAME);
+				await client.setAsSleepScreen(blob, filename);
 				sendState = 'success';
-				sendMessage =
-					'Card uploaded and set as sleep screen. It will appear whenever the device sleeps.';
+				sendMessage = `${what} uploaded and set as sleep screen. It will appear whenever the device sleeps.`;
 			} else {
-				await client.upload(blob, FILENAME);
+				await client.upload(blob, filename);
 				sendState = 'success';
-				sendMessage = 'Card uploaded. Open the image from the device file browser to display it.';
+				sendMessage = `${what} uploaded. Open the image from the device file browser to display it.`;
 			}
 		} catch (err) {
 			sendState = 'error';
@@ -100,12 +124,12 @@
 	}
 
 	async function download() {
-		if (!validation.valid) return;
+		if (!canGenerate) return;
 		const blob = await generateBmp();
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = FILENAME;
+		a.download = filename;
 		a.click();
 		URL.revokeObjectURL(url);
 	}
@@ -140,18 +164,42 @@
 			<div class="orientation">
 				<OrientationSelector bind:orientation={card.orientation} />
 			</div>
-			<CardPreview {card} />
+			<CardPreview {card} image={mode === 'image' ? image : null} {fit} />
 		</section>
 
 		<section class="editor-col" aria-label="Editor">
 			<div class="panel">
-				<CardForm bind:card />
+				<div class="tabs" role="tablist" aria-label="Content">
+					{#each TABS as t (t.value)}
+						<button
+							type="button"
+							role="tab"
+							id="tab-{t.value}"
+							class="tab"
+							class:active={mode === t.value}
+							aria-selected={mode === t.value}
+							aria-controls="tabpanel"
+							tabindex={mode === t.value ? 0 : -1}
+							onclick={() => (mode = t.value)}
+							onkeydown={tabKey}
+						>
+							{t.label}
+						</button>
+					{/each}
+				</div>
+				<div id="tabpanel" role="tabpanel" aria-labelledby="tab-{mode}">
+					{#if mode === 'card'}
+						<CardForm bind:card />
+					{:else}
+						<ImagePicker bind:image bind:fit />
+					{/if}
+				</div>
 			</div>
 
 			<div class="panel settings">
 				<button
 					type="button"
-					class="settings-toggle"
+					class="panel-toggle"
 					aria-expanded={showSettings}
 					onclick={() => (showSettings = !showSettings)}
 				>
@@ -188,16 +236,18 @@
 	<div class="actions">
 		<SendButton
 			state={sendState}
-			disabled={!validation.valid || connection !== 'connected'}
+			disabled={!canGenerate || connection !== 'connected'}
 			onsend={send}
 		/>
-		<button type="button" class="btn" disabled={!validation.valid} onclick={download}>
+		<button type="button" class="btn" disabled={!canGenerate} onclick={download}>
 			Download BMP
 		</button>
 		{#if sendMessage}
 			<p class="message" role="status" aria-live="polite">{sendMessage}</p>
 		{/if}
-		{#if !validation.valid && card.name === ''}
+		{#if mode === 'image' && !image}
+			<p class="hint">Choose an image to enable generation.</p>
+		{:else if !canGenerate && card.name === ''}
 			<p class="hint">Enter your name to enable generation.</p>
 		{/if}
 	</div>
@@ -261,7 +311,7 @@
 		gap: 16px;
 	}
 
-	.settings-toggle {
+	.panel-toggle {
 		width: 100%;
 		min-height: 44px;
 		background: none;
@@ -275,6 +325,38 @@
 		cursor: pointer;
 		text-align: left;
 		padding: 0;
+	}
+
+	.tabs {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		border-bottom: 1px solid var(--light-gray);
+		margin: -4px 0 16px;
+	}
+
+	.tab {
+		min-height: 44px;
+		background: none;
+		border: none;
+		border-bottom: 3px solid transparent;
+		margin-bottom: -1px;
+		font-family: var(--font);
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.15em;
+		text-transform: uppercase;
+		color: var(--mid-gray);
+		cursor: pointer;
+	}
+
+	.tab.active {
+		color: var(--ink);
+		border-bottom-color: var(--ink);
+	}
+
+	.tab:focus-visible {
+		outline: 2px solid var(--ink);
+		outline-offset: -2px;
 	}
 
 	.settings .field {

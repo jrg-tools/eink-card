@@ -1,4 +1,4 @@
-import { DEVICES, type BusinessCard } from './types';
+import { DEVICES, type BusinessCard, type DeviceModel, type Orientation } from './types';
 import { encodeBmp } from './bmp';
 import { generateQrCanvas } from './qr';
 import { displayUrl } from './validation';
@@ -497,19 +497,19 @@ export async function renderToCanvas(card: BusinessCard, canvas: HTMLCanvasEleme
 }
 
 /**
- * Render the business card and encode it as an uncompressed 24-bit BMP blob.
+ * Encode a rendered canvas as an uncompressed 24-bit BMP at native resolution.
  *
  * The device always displays sleep/cover images in portrait, so a landscape
- * card is rendered with swapped dimensions and then rotated 90° into a
- * portrait-sized bitmap.
+ * canvas (swapped dimensions) is rotated 90° into a portrait-sized bitmap.
  */
-export async function renderBusinessCard(card: BusinessCard): Promise<Blob> {
-	const spec = DEVICES[card.device] ?? DEVICES.X3;
-	const canvas = document.createElement('canvas');
-	await renderToCanvas(card, canvas);
-
+export function canvasToDeviceBmp(
+	canvas: HTMLCanvasElement,
+	device: DeviceModel,
+	orientation: Orientation
+): Blob {
+	const spec = DEVICES[device] ?? DEVICES.X3;
 	let output = canvas;
-	if (card.orientation === 'landscape') {
+	if (orientation === 'landscape') {
 		const rotated = document.createElement('canvas');
 		rotated.width = spec.width;
 		rotated.height = spec.height;
@@ -523,4 +523,11 @@ export async function renderBusinessCard(card: BusinessCard): Promise<Blob> {
 	const ctx = output.getContext('2d', { willReadFrequently: true })!;
 	const data = ctx.getImageData(0, 0, output.width, output.height);
 	return encodeBmp(data.data, output.width, output.height);
+}
+
+/** Render the business card and encode it as the device-ready BMP. */
+export async function renderBusinessCard(card: BusinessCard): Promise<Blob> {
+	const canvas = document.createElement('canvas');
+	await renderToCanvas(card, canvas);
+	return canvasToDeviceBmp(canvas, card.device, card.orientation);
 }
