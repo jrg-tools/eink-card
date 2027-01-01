@@ -46,8 +46,8 @@ importers:
         specifier: ^3.23.1
         version: 3.23.1(eslint@10.9.1)(svelte@5.57.1(@typescript-eslint/types@8.67.0))
       globals:
-        specifier: ^17.11.0
-        version: 17.11.0
+        specifier: ^17.15.1
+        version: 17.15.1
       prettier:
         specifier: ^3.9.10
         version: 3.9.10
@@ -622,8 +622,8 @@ packages:
     resolution: {integrity: sha512-c/c15i26VrJ4IRt5Z89DnIzCGDn9EcebibhAOjw5ibqEHsE1wLUgkPn9RDmNcUKyU87GeaL633nyJ+pplFR2ZQ==}
     engines: {node: '>=18'}
 
-  globals@17.11.0:
-    resolution: {integrity: sha512-Z2I8hM+PbJDXQDq3Icgpzv+mPdwr68iZUU9d5WW4FuXfDUQfkZaZuvjMv42/5crNyw154+9+VWXbYrUgDXbxNw==}
+  globals@17.15.1:
+    resolution: {integrity: sha512-F38EYmQkyFjZRJYF47oJBW7OrGX7bwqDeMJVty5FjcsaP7yxt32w+cx+4unNrLBwfkGTiyDu1S+cHj+/ZL+7gQ==}
     engines: {node: '>=18'}
 
   ignore@5.3.2:
@@ -1608,7 +1608,7 @@ snapshots:
 
   globals@16.5.0: {}
 
-  globals@17.11.0: {}
+  globals@17.15.1: {}
 
   ignore@5.3.2: {}
 
